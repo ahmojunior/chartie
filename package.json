@@ -1,0 +1,49 @@
+{
+  "name": "chartie",
+  "productName": "chartie",
+  "version": "1.0.0",
+  "description": "Öğrenciler için akış diyagramı öğrenme ve uygulama programı",
+  "author": "ahmojunior",
+  "license": "AGPL-3.0-only",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "io.github.ahmojunior.chartie",
+    "productName": "chartie",
+    "files": [
+      "electron/**",
+      "app/**",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "chartie-${version}.exe"
+    },
+    "electronLanguages": [
+      "tr",
+      "en-US"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}
