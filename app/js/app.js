@@ -165,7 +165,7 @@
   }
   function setPlaying(v) {
     playing = v;
-    $("run").textContent = v ? "❚❚ Duraklat" : runner && runner.state !== "done" && runner.state !== "error" ? "▶ Devam et" : "▶ Çalıştır";
+    $("run").textContent = v ? "❚❚ Duraklat" : runner && runner.state !== "done" && runner.state !== "error" ? "▶ Devam" : "▶ Çalıştır";
     if (!v) clearTimeout(timer);
   }
 

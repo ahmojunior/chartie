@@ -147,7 +147,8 @@ line.wire { pointer-events: none; }
 /* ---------- çalıştırma paneli ---------- */
 .controls { display: flex; gap: 6px; }
 .controls #run { flex: 1; white-space: nowrap; padding-inline: 6px; }
-.controls button, .controls select { padding: 6px 8px; }
+.controls button, .controls select { padding: 6px 7px; }
+.controls select { min-width: 0; flex: 0 1 auto; }
 .buddy { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; }
 .buddy .mikey { width: 74px; height: 94px; flex: none; }
 .bubble { position: relative; max-width: 100%; min-width: 0; overflow-wrap: anywhere; background: var(--panel); border: 2px solid var(--ink); border-radius: 16px; padding: 6px 13px 8px; margin-left: 8px; font: 700 20px/1.15 var(--hand); }
