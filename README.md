@@ -1,2 +1,50 @@
 # chartie
-A flow chart app for students to use in IT classes
+
+A flowchart app for students to learn and practise algorithms in IT classes. The interface is in Turkish and it runs on Windows 10/11 as a single portable `.exe`, with no installation and no internet connection.
+
+## Features
+
+- **Two ways to draw**, chosen in *Ayarlar* (settings):
+  - *Otomatik yerleşim:* add shapes with the **+** on an arrow or drag them onto it. Layout and arrows are automatic, so every diagram is well formed.
+  - *Serbest çizim:* place shapes anywhere and connect them yourself, as on paper.
+- **Shapes** follow the Turkish high school IT textbook: start/end, input, process, output, decision, loop, predefined process and connector.
+- **Run it:** step by step or at three speeds, with the current shape highlighted, a screen for input and output, a variable table, and Mikey explaining what just happened.
+- **Öğren:** short lessons with Mikey and quick quizzes.
+- **Örnekler:** ready diagrams for sequential, decision, loop and array programs.
+- **Alıştırmalar:** tasks checked automatically by running the student's diagram with several inputs.
+- Undo/redo, autosave, light and dark themes, and `.chartie` files.
+
+## Writing inside the shapes
+
+| Shape | Examples |
+| --- | --- |
+| Veri Girişi (input) | `puan` · `"Puanını giriniz", puan` · `a, b` |
+| İşlem (process) | `toplam = a + b` · `i++` · `alan = k * k` · `d = dizi(5)` · plain Turkish such as `Hamuru yoğur.` (shown, not computed) |
+| Yazdırma (output) | `"Toplam: ", toplam` |
+| Karar (decision) | `puan < 70` · `a = b veya a = 0` · `sayi mod 2 = 0` |
+| Döngü (loop) | `i < 11 i++` · `i >= 2 i -= 2` · `tahmin != gizli` |
+
+A loop checks its condition, runs the body, then applies the step (`i++`) and checks again. So `i = 1` followed by `i < 11 i++` prints 1 to 10.
+
+Operators: `+ - * / mod ^`, `= != <> < > <= >=`, `ve veya değil`. Functions: `karekök`, `mutlak`, `yuvarla`, `tam`, `rastgele(a, b)`, `uzunluk`, `dizi(n)`. Array indexes start at 0.
+
+The *predefined process* shape is a descriptive step: it does not call a sub-diagram yet.
+
+## Development
+
+Needs Node.js 22.
+
+```bash
+npm install
+npm start      # run the app
+npm test       # core tests
+npm run dist   # build dist/chartie-<version>.exe
+```
+
+Every push also builds the `.exe` with GitHub Actions; download it from the run's **chartie-windows** artifact.
+
+The app is plain HTML, CSS and JavaScript (`app/`) inside a small Electron shell (`electron/`), with no framework or bundler. `app/js/lang.js` parses the text in the shapes (no `eval`), `model.js` holds the diagram, `interpreter.js` runs it and `layout.js` places it.
+
+## Credits
+
+Mikey comes from [capi](https://github.com/ahmojunior/capi). Fonts: Work Sans, Bricolage Grotesque and Caveat (SIL Open Font License, see `app/fonts/`). Licensed under AGPL-3.0.
