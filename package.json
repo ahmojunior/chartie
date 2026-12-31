@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder --win portable --x64 --publish never"
+    "dist": "electron-builder --win --x64 --publish never"
   },
   "build": {
     "appId": "io.github.ahmojunior.chartie",
@@ -30,17 +30,21 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "build/icon.png"
     },
-    "portable": {
-      "artifactName": "chartie-${version}.exe"
-    },
     "electronLanguages": [
       "tr",
       "en-US"
-    ]
+    ],
+    "artifactName": "chartie.${ext}"
   },
   "devDependencies": {
     "electron": "^45.8.3",

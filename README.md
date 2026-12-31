@@ -1,6 +1,17 @@
 # chartie
 
-A flowchart app for students to learn and practise algorithms in IT classes. The interface is in Turkish and it runs on Windows 10/11 as a single portable `.exe`, with no installation and no internet connection.
+A flowchart app for students to learn and practise algorithms in IT classes. The interface is in Turkish and it runs on Windows 10/11 with no installation and no internet connection.
+
+## Download
+
+No GitHub account needed. Both run without installation:
+
+| File | Use it when |
+| --- | --- |
+| [**chartie.exe**](https://github.com/ahmojunior/chartie/releases/latest/download/chartie.exe) | You want one file to download and run. It unpacks itself on every launch, so it starts more slowly. |
+| [**chartie.zip**](https://github.com/ahmojunior/chartie/releases/latest/download/chartie.zip) | The computer is used again and again. Extract it once and run `chartie.exe` in the folder; it starts faster. |
+
+The files are not code-signed, so Windows may ask for confirmation the first time (*Ek bilgi → Yine de çalıştır*).
 
 ## Features
 
@@ -38,10 +49,10 @@ Needs Node.js 22.
 npm install
 npm start      # run the app
 npm test       # core tests
-npm run dist   # build dist/chartie-<version>.exe
+npm run dist   # build dist/chartie.exe and dist/chartie.zip
 ```
 
-Every push also builds the `.exe` with GitHub Actions; download it from the run's **chartie-windows** artifact.
+GitHub Actions builds both on every push and opens them on Windows to check that they start. Builds of `main` are also published as releases.
 
 The app is plain HTML, CSS and JavaScript (`app/`) inside a small Electron shell (`electron/`), with no framework or bundler. `app/js/lang.js` parses the text in the shapes (no `eval`), `model.js` holds the diagram, `interpreter.js` runs it and `layout.js` places it.
 
