@@ -19,6 +19,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - name: Check that the exe cannot run other code
+        shell: pwsh
+        run: |
+          $fuses = npx --no-install electron-fuses read --app dist/win-unpacked/chartie.exe
+          $fuses
+          foreach ($line in 'RunAsNode is Disabled', 'EnableNodeOptionsEnvironmentVariable is Disabled', 'EnableNodeCliInspectArguments is Disabled', 'EnableEmbeddedAsarIntegrityValidation is Enabled', 'OnlyLoadAppFromAsar is Enabled') {
+            if (-not ($fuses -match $line)) { throw "Expected: $line" }
+          }
       - name: Open the app and time the start
         shell: pwsh
         run: |

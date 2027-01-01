@@ -44,7 +44,14 @@
       "tr",
       "en-US"
     ],
-    "artifactName": "chartie.${ext}"
+    "artifactName": "chartie.${ext}",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
+    }
   },
   "devDependencies": {
     "electron": "^45.8.3",
