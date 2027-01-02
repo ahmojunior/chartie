@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- chartie logosu: 16 piksel, kenarlar tam piksele oturur -->
+  <rect width="512" height="512" rx="96" fill="#D92B45"/>
+  <path d="M240 160h32v96h-32z" fill="#fff"/>
+  <rect x="96" y="64" width="320" height="128" rx="64" fill="#fff"/>
+  <path d="M245.9 230.6Q256 224 266.1 230.6L429.9 337.4Q440 344 429.9 350.6L266.1 457.4Q256 464 245.9 457.4L82.1 350.6Q72 344 82.1 337.4Z" fill="#FFC93C"/>
+</svg>
