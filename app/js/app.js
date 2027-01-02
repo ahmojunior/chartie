@@ -194,6 +194,43 @@
     setPlaying(false);
   }
 
+  /* "Puanını giriniz." gibi kutularda değerin hangi değişkene yazılacağını sorar, yanıtı kutuya ekler; hepsi belli olunca devam eder */
+  function withNames(then) {
+    editor.closePopups();
+    const g = M.graphOf(editor.doc);
+    if (M.check(g)) return then(); // önce bağlantılar tamamlansın
+    const { nodes, names } = C.interpreter.unnamedInputs(g), node = nodes[0];
+    if (!node) return then();
+    editor.select({ node: node.id });
+    editor.reveal(node.id);
+    // birden fazla seçenek varsa tahmin etme, öğrenci seçsin
+    const sure = nodes.length === 1 && names.length === 1;
+    const input = el("input", { id: "varname", value: sure ? names[0] : "", placeholder: "puan", maxlength: 60, autocomplete: "off", spellcheck: "false", "aria-label": "Değişkenin adı" });
+    const note = el("p", { class: "note", role: "status" });
+    const choices = el("div", { class: "names", hidden: sure || !names.length },
+      names.slice(0, 8).map(n => button(n, () => { input.value = n; check(); input.focus(); })));
+    let named = null; // kutunun yeni metni
+    dialog("Hangi değişkene yazılsın?", [`“${L.parseInput(node.text).prompt}” kutusuna girilen değer hangi değişkende saklansın?`, choices, input, note],
+      [["Vazgeç"], ["Tamam", () => {
+        editor.change(() => { editor.source(node.id).text = named; });
+        withNames(then);
+      }, "primary"]]);
+    const ok = $("dialog").querySelector(".primary");
+    const check = () => {
+      let problem = "";
+      try { named = L.nameInput(node.text, input.value); }
+      catch (e) { if (!(e instanceof L.LangError)) throw e; named = null; problem = input.value.trim() && e.message; }
+      ok.disabled = !named;
+      note.textContent = problem || "Birden fazla değer girilecekse virgülle ayır: a, b";
+      note.classList.toggle("problem", !!problem);
+    };
+    input.addEventListener("input", check);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } });
+    check();
+    input.focus();
+    input.select();
+  }
+
   /* bir şekil çalıştırır; devam edilebiliyorsa true döner */
   function advance(quiet) {
     const ev = runner.next();
@@ -236,13 +273,13 @@
 
   function run() {
     if (playing) return setPlaying(false);
-    if (!runner && !begin()) return;
-    setPlaying(true);
-    loop();
+    const play = () => { setPlaying(true); loop(); };
+    if (runner) return play();
+    withNames(() => { if (begin()) play(); });
   }
   function stepOnce() {
     if (playing) setPlaying(false);
-    if (!runner) { if (begin()) { advance(); setPlaying(false); } return; }
+    if (!runner) return withNames(() => { if (begin()) { advance(); setPlaying(false); } });
     if (runner.state === "input") return $("answer").focus();
     advance();
     if (runner) setPlaying(false);
@@ -299,8 +336,9 @@
 
   function checkExercise(result) {
     stop();
-    editor.closePopups();
-    const r = C.exercises.verify(exercise, editor.doc);
+    withNames(() => showCheck(result, C.exercises.verify(exercise, editor.doc)));
+  }
+  function showCheck(result, r) {
     result.textContent = r.message;
     result.className = "result " + (r.ok ? "ok" : "no");
     editor.setError(r.ok ? null : r.nodeId || null);

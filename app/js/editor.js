@@ -20,6 +20,10 @@
     try { PARSERS[type](text); return ""; } catch (e) { if (e instanceof L.LangError) return e.message; throw e; }
   }
 
+  /* yazım kurallarına uyan kutunun altındaki ipucu */
+  const tip = (type, text) => type === "input" && text.trim() && !L.parseInput(text).items.length
+    ? "Çalıştırınca bu değerin hangi değişkene yazılacağı sorulur." : PLACEHOLDER[type][1];
+
   const el = (tag, attrs = {}, parent) => {
     const e = document.createElement(tag);
     for (const k in attrs) if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]);
@@ -446,7 +450,7 @@
       const note = el("div", { class: "note" }, box);
       const check = () => {
         const problem = syntaxError(s.type, area.value);
-        note.textContent = problem || PLACEHOLDER[s.type][1];
+        note.textContent = problem || tip(s.type, area.value);
         note.classList.toggle("problem", !!problem);
         area.rows = Math.min(6, Math.max(2, area.value.split("\n").length));
       };

@@ -5,6 +5,36 @@
   const L = typeof module !== "undefined" ? require("./lang.js") : root.Chartie.lang;
   const M = typeof module !== "undefined" ? require("./model.js") : root.Chartie.model;
 
+  const PARSERS = { process: L.parseProcess, input: L.parseInput, output: L.parseOutput, "if": L.parseCondition, loop: L.parseLoop };
+
+  /* nodes: değişkeni yazılmamış veri girişleri (Puanını giriniz.), akış sırasıyla
+     names: diyagramda kullanılan ama hiçbir kutuda değer almayan değişkenler */
+  function unnamedInputs(graph) {
+    const nodes = [], used = new Set(), given = new Set(), seen = new Set();
+    const read = e => {
+      if (e.op === "var") used.add(e.name);
+      [e.a, e.b, ...(e.items || []), ...(e.args || [])].forEach(x => x && read(x));
+    };
+    const write = target => target.op === "var" ? given.add(target.name) : read(target);
+    const stack = graph.nodes.filter(n => n.type === "start").map(n => n.id);
+    while (stack.length) {
+      const id = stack.pop(), node = graph.nodes.find(n => n.id === id);
+      if (!node || seen.has(id)) continue;
+      seen.add(id);
+      for (const port of M.portsOf(node.type).slice().reverse())
+        graph.edges.filter(e => e.from === id && e.port === port).forEach(e => stack.push(e.to));
+      if (!PARSERS[node.type]) continue;
+      let p;
+      try { p = PARSERS[node.type](node.text); }
+      catch (e) { if (e instanceof L.LangError) continue; throw e; } // yazım hatasını çalıştırınca Runner söyler
+      if (node.type === "input" && !p.items.length) nodes.push(node);
+      (p.items || []).forEach(x => write(x.target));
+      (p.parts || [p.cond]).forEach(x => x && read(x));
+      (p.list || [p.step]).forEach(x => { if (x) { read(x.value); write(x.target); } });
+    }
+    return { nodes, names: [...used].filter(x => !given.has(x)) };
+  }
+
   class Runner {
     constructor(graph, opts = {}) {
       this.graph = graph;
@@ -26,10 +56,7 @@
     }
 
     parse(node) {
-      if (!this.parsed.has(node.id)) {
-        const f = { process: L.parseProcess, input: L.parseInput, output: L.parseOutput, "if": L.parseCondition, loop: L.parseLoop }[node.type];
-        this.parsed.set(node.id, f(node.text));
-      }
+      if (!this.parsed.has(node.id)) this.parsed.set(node.id, PARSERS[node.type](node.text));
       return this.parsed.get(node.id);
     }
 
@@ -115,6 +142,8 @@
           break;
         }
         case "input":
+          if (!this.parse(node).items.length)
+            throw new L.LangError('Girilen değerin hangi değişkene yazılacağı belli değil. Değişkenin adını ekle. Örnek: "Puanını giriniz", puan');
           return this.ask(node, 0);
         case "if": {
           const value = ev(this.parse(node).cond);
@@ -185,7 +214,7 @@
     }
   }
 
-  const api = { Runner, runAll };
+  const api = { Runner, runAll, unnamedInputs };
   if (typeof module !== "undefined") module.exports = api;
   else (root.Chartie = root.Chartie || {}).interpreter = api;
 })(this);
