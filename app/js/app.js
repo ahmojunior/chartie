@@ -46,7 +46,7 @@
   const keep = (key, value) => { const here = tab.set(key, value); return store.set(key, value) || here; };
   const parseDoc = text => { try { return text ? M.deserialize(text) : null; } catch (e) { return null; } };
 
-  const settings = Object.assign({ drawing: "auto", theme: "system", speed: "350" }, store.get("settings", {}));
+  const settings = Object.assign({ drawing: "auto", theme: "system", speed: "350", trace: false }, store.get("settings", {}));
   const done = new Set(store.get("done", []));
   const read = new Set(store.get("read", []));
   let exercise = null;       // üzerinde çalışılan alıştırma
@@ -112,6 +112,7 @@
     if (native && !fromFile) native.forget(); // "Kaydet" önceki dosyanın üzerine yazmasın
     if (asWork) exercise = null;
     $("screen").textContent = "";
+    trace = new C.Trace();
     showVars();
     editor.load(preferred(doc));
     if (asWork) setDirty(changed);
@@ -161,6 +162,7 @@
   /* ---------- çalıştırma ---------- */
 
   let runner = null, timer = null, playing = false;
+  let trace = new C.Trace(); // son çalıştırmanın adımları; program durunca da, diyagram düzeltilirken de kalır
 
   function printLine(text, cls) {
     const screen = $("screen");
@@ -168,16 +170,41 @@
     while (screen.childNodes.length > 500) screen.firstChild.remove();
     screen.scrollTop = screen.scrollHeight;
   }
-  function showVars(changed) {
-    const body = $("vars");
-    const old = new Map([...body.rows].filter(r => r.cells.length === 2).map(r => [r.cells[0].textContent, r.cells[1].textContent]));
+  /* Değişkenler paneli ve izleme tablosu i. adımın sonunu gösterir; i verilmezse son adımı, mark false ise işaretlemeden */
+  function showVars(mark = true, i = trace.rows.length - 1) {
+    const row = trace.rows[i], body = $("vars");
     body.textContent = "";
-    if (!runner || !runner.vars.size) { body.append(el("tr", null, el("td", { class: "none", text: "Henüz değişken yok." }))); return; }
-    for (const [name, value] of runner.vars) {
-      let text = L.show(value);
-      if (text.length > 200) text = text.slice(0, 200) + "…";
-      body.append(el("tr", { class: changed !== false && old.get(name) !== text ? "changed" : null }, [el("th", { text: name }), el("td", { text })]));
-    }
+    if (row) trace.names.forEach((name, c) => {
+      if (row.values[c] !== undefined) body.append(el("tr", { class: mark && row.set.includes(c) ? "changed" : null }, [el("th", { text: name }), el("td", { text: row.values[c] })]));
+    });
+    if (!body.rows.length) body.append(el("tr", null, el("td", { class: "none", text: "Henüz değişken yok." })));
+    $("vars-step").textContent = row && i < trace.rows.length - 1 ? `· ${i + 1}. adım` : "";
+    table.show(trace, mark ? i : -1);
+  }
+  /* bir adıma geri bakar: şekli parlar, değişkenler o adımdaki değerleriyle görünür, Mikey o adımı yeniden anlatır */
+  function look(i) {
+    const row = trace.rows[i];
+    setPlaying(false);
+    if (!row) return;
+    if (editor.selected) editor.select(null);
+    editor.setActive(row.nodeId);
+    showVars(true, i);
+    say(row.failed ? "sad" : "think", row.note);
+  }
+  const table = new C.TraceTable($("trace"), look);
+
+  function openTrace(open) {
+    const inside = $("trace").contains(document.activeElement), fitted = editor.fits();
+    settings.trace = open;
+    store.set("settings", settings);
+    $("trace").hidden = !open;
+    $("trace").parentNode.classList.toggle("tracing", open);
+    $("trace-open").setAttribute("aria-expanded", String(open));
+    table.draw();
+    if (fitted && !editor.fits()) editor.fit(); // çizim alanı daraldı
+    if (editor.active) editor.reveal(editor.active);
+    if (!open && inside) $("trace-open").focus();
+    if (open && trace.rows.length && $("ask").hidden) table.table.focus({ preventScroll: true });
   }
   function setPlaying(v) {
     playing = v;
@@ -190,6 +217,8 @@
     $("screen").textContent = "";
     $("ask").hidden = true;
     runner = new C.interpreter.Runner(M.graphOf(editor.doc));
+    trace = new C.Trace(runner);
+    table.follow = true;
     editor.select(null);
     editor.setError(null);
     showVars();
@@ -203,6 +232,7 @@
     editor.setActive(null);
     if (ev.nodeId) editor.setError(ev.nodeId);
     printLine(ev.message, "problem");
+    showVars(false);
     say("sad", "Küçük bir sorun var. " + ev.message);
     runner = null;
     editor.locked = false;
@@ -250,6 +280,7 @@
   /* bir şekil çalıştırır; devam edilebiliyorsa true döner */
   function advance(quiet) {
     const ev = runner.next();
+    trace.add(ev);
     if (ev.type === "error") { report(ev); return false; }
     if (ev.type === "output") printLine(ev.text);
     if (ev.type === "done") {
@@ -288,8 +319,8 @@
   }
 
   function run() {
-    if (playing) return setPlaying(false);
-    const play = () => { setPlaying(true); loop(); };
+    if (playing) return look(trace.rows.length - 1);
+    const play = () => { table.follow = true; setPlaying(true); loop(); };
     if (runner) return play();
     withNames(() => { if (begin()) play(); });
   }
@@ -297,6 +328,7 @@
     if (playing) setPlaying(false);
     if (!runner) return withNames(() => { if (begin()) { advance(); setPlaying(false); } });
     if (runner.state === "input") return $("answer").focus();
+    table.follow = true;
     advance();
     if (runner) setPlaying(false);
   }
@@ -308,6 +340,7 @@
     editor.setError(null);
     $("ask").hidden = true;
     setPlaying(false);
+    showVars(false);
   }
 
   $("ask").addEventListener("submit", e => {
@@ -317,8 +350,10 @@
     if (!text.trim()) return;
     const label = $("asklabel").textContent;
     const ev = runner.provide(text);
+    trace.add(ev);
     printLine(`${label} ${text}`, "typed");
     if (ev.type === "error") return report(ev);
+    editor.setActive(ev.nodeId); // bu arada tablodan başka bir adıma bakılmış olabilir
     showVars();
     if (ev.type === "input") {
       $("asklabel").textContent = ev.prompt ? `${ev.prompt} (${ev.name})` : `${ev.name} değerini gir:`;
@@ -599,6 +634,8 @@
   $("run").addEventListener("click", run);
   $("step").addEventListener("click", stepOnce);
   $("stop").addEventListener("click", stop);
+  $("trace-open").addEventListener("click", () => openTrace($("trace").hidden));
+  $("trace-close").addEventListener("click", () => openTrace(false));
   $("speed").value = settings.speed;
   $("speed").addEventListener("change", () => { settings.speed = $("speed").value; store.set("settings", settings); });
   $("undo").addEventListener("click", () => editor.undo());
@@ -620,6 +657,7 @@
     if (view !== "draw") return;
     if (e.key === "F5") return take(run);
     if (e.key === "F10") return take(stepOnce);
+    if (e.key === "F9") return take(() => openTrace($("trace").hidden));
     if (e.key === "Escape") return take(() => { editor.closeMenu(); editor.pendingPort = null; if (runner) stop(); else editor.select(null); });
     if (typing) return;
     if (ctrl && key === "z") return take(() => e.shiftKey ? editor.redo() : editor.undo());
@@ -650,6 +688,7 @@
   /* ---------- açılış ---------- */
 
   applyTheme();
+  openTrace(!!settings.trace);
   document.fonts.load('600 15px "Work Sans"', "aşğİ").finally(() => {
     const wasDirty = dirty, place = tab.get("place", {}); // sayfa yenilendiyse kaldığı yer
     openDoc(parseDoc(recall("work")) || newDoc(), { changed: wasDirty });

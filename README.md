@@ -28,6 +28,7 @@ The files are not code-signed, so Windows may ask for confirmation the first tim
   - *Serbest çizim:* place shapes anywhere and connect them yourself, as on paper.
 - **Shapes** follow the Turkish high school IT textbook: start/end, input, process, output, decision, loop, predefined process and connector.
 - **Run it:** step by step or at three speeds, with the current shape highlighted, a screen for input and output, a variable table, and Mikey explaining what just happened.
+- **İzleme tablosu** (trace table): each step of the run is a row with what was done, the value of every variable and what was printed. Values set in that step are highlighted. Click a row, or move with the arrow keys, to go back to that step: its shape lights up in the diagram. Open it with the button next to *Değişkenler* or with F9.
 - **Öğren:** short lessons with Mikey and quick quizzes.
 - **Örnekler:** ready diagrams for sequential, decision, loop and array programs.
 - **Alıştırmalar:** tasks checked automatically by running the student's diagram with several inputs.
@@ -69,7 +70,7 @@ GitHub Actions builds both on every push and opens them on Windows to check that
 
 The web version is `app/` itself, with no build step. Every push is checked in Chrome, and `main` is published to GitHub Pages (`.github/workflows/web.yml`). `window.chartieNative` exists only in the desktop app; without it, `app.js` saves by downloading and behaves as a browser tab.
 
-The app is plain HTML, CSS and JavaScript (`app/`) inside a small Electron shell (`electron/`), with no framework or bundler. `app/js/lang.js` parses the text in the shapes (no `eval`), `model.js` holds the diagram, `interpreter.js` runs it and `layout.js` places it.
+The app is plain HTML, CSS and JavaScript (`app/`) inside a small Electron shell (`electron/`), with no framework or bundler. `app/js/lang.js` parses the text in the shapes (no `eval`), `model.js` holds the diagram, `interpreter.js` runs it, `trace.js` keeps the steps for the trace table and `layout.js` places it.
 
 ## Credits
 

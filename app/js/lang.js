@@ -43,7 +43,7 @@
         const w = word[0], k = KEYWORDS[lower(w)];
         if (k === "true" || k === "false") out.push({ t: "bool", v: k === "true" });
         else if (k) out.push({ t: "op", v: k });
-        else out.push({ t: "id", v: w });
+        else out.push({ t: "id", v: w, at: i });
         i += w.length;
         continue;
       }
@@ -269,11 +269,11 @@
     if (p.k.length > 1 && p.k[0].t === "id" && p.k[1].t === "op" && p.k[1].v === "=")
       throw new LangError("Döngü kutusuna koşul yazılır (örnek: i < 11 i++). Başlangıç değerini döngüden önceki bir İşlem kutusunda ver.");
     const cond = p.expr();
-    let step = null;
+    let step = null, at = flat.length; // at: artırmanın başladığı yer
     if (p.eat(";") || p.eat(",")) { /* ayırıcı isteğe bağlı */ }
-    if (!p.done()) step = p.statement();
+    if (!p.done()) { at = p.peek().at; step = p.statement(); }
     finish(p);
-    return { cond, step };
+    return { cond, step, condText: flat.slice(0, at).replace(/[;,]?\s*$/, "").trim(), stepText: flat.slice(at).trim() };
   }
 
   /* ---------- hesaplama ---------- */

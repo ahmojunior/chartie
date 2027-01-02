@@ -173,6 +173,8 @@
       this.view = { k, x: -(b.x + b.w / 2) * k, y: 56 - b.y * k };
       this.applyView();
     }
+    /* diyagram sağdan soldan taşmıyor mu */
+    fits() { return !this.layout || this.layout.bounds.w * this.view.k <= this.host.clientWidth; }
     reveal(id) {
       const n = this.nodeById(id);
       if (!n) return;
