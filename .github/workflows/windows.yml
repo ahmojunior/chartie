@@ -1,14 +1,9 @@
-name: Windows exe
-
-on:
-  push:
-  workflow_dispatch:
-
+name: Logo check (temporary)
+on: push
 permissions:
   contents: read
-
 jobs:
-  build:
+  look:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,53 +12,34 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
       - run: npm run dist
-      - name: Open the app and time the start
+      - name: Pictures of the icon on Windows
         shell: pwsh
         run: |
-          function Time-Start($exe) {
-            $clock = [Diagnostics.Stopwatch]::StartNew()
-            Start-Process $exe
-            do {
-              Start-Sleep -Milliseconds 100
-              $open = Get-Process chartie -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'chartie'
-            } until ($open -or $clock.Elapsed.TotalSeconds -gt 90)
-            $seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
-            Get-Process chartie -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Sleep -Seconds 5
-            if (-not $open) { throw "$exe did not open a window" }
-            $seconds
+          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+          New-Item -ItemType Directory shots | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($i)
+            $g.CopyFromScreen(0, 0, 0, 0, $i.Size)
+            $i.Save("$PWD/shots/$name.png")
+            echo "$name $($b.Width)x$($b.Height)"
           }
+          Get-Process explorer -ErrorAction SilentlyContinue | Select-Object Id, SessionId
           Expand-Archive dist/chartie.zip dist/unzipped
-          $single = @(1, 2 | ForEach-Object { Time-Start dist/chartie.exe })
-          $folder = @(1, 2 | ForEach-Object { Time-Start dist/unzipped/chartie.exe })
-          $mb = { param($f) [math]::Round((Get-Item $f).Length / 1MB) }
-          echo "::notice::Seconds to window, 1st and 2nd run. chartie.exe ($(& $mb dist/chartie.exe) MB): $($single -join ', '). Unzipped chartie.zip ($(& $mb dist/chartie.zip) MB): $($folder -join ', ')."
+          Copy-Item dist/chartie.exe "$([Environment]::GetFolderPath('Desktop'))/chartie.exe"
+          Start-Sleep 3
+          $shell = New-Object -ComObject Shell.Application
+          $shell.MinimizeAll(); Start-Sleep 4; Shot desktop
+          Start-Process dist/unzipped/chartie.exe
+          Start-Sleep 25; Shot window
+          Start-Process python -ArgumentList '-m','http.server','8123','--directory','app' -WindowStyle Hidden
+          Start-Sleep 2
+          Start-Process msedge -ArgumentList '--no-first-run','--start-maximized','http://localhost:8123/'
+          Start-Sleep 15; Shot tab
       - uses: actions/upload-artifact@v4
         with:
-          name: chartie-windows
-          path: |
-            dist/chartie.exe
-            dist/chartie.zip
-          if-no-files-found: error
-
-  # every build of main becomes a release, so the files can be downloaded without signing in
-  release:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: chartie-windows
-          path: dist
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "build-$GITHUB_RUN_NUMBER" dist/chartie.exe dist/chartie.zip \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "chartie (derleme $GITHUB_RUN_NUMBER)" \
-            --notes "chartie.exe: tek dosya, indir ve çalıştır (her açılışta kendini geçici klasöre açar). chartie.zip: bir kez klasöre çıkar, içindeki chartie.exe daha hızlı açılır."
+          name: shots
+          path: shots
+          retention-days: 1
