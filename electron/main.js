@@ -13,7 +13,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 600,
     show: false, backgroundColor: "#FCFCF7", title: "chartie",
-    icon: path.join(__dirname, "..", "app", "icon.png"),
+    icon: path.join(__dirname, "..", "app", "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
   });
   win.once("ready-to-show", () => { win.maximize(); win.show(); });

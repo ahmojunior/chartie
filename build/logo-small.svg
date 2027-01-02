@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- chartie logosu: 20-40 piksel, konturlar ve gölge olmadan -->
+  <rect width="512" height="512" rx="112" fill="#D92B45"/>
+  <path d="M256 150V300" stroke="#fff" stroke-width="44"/>
+  <rect x="100" y="70" width="312" height="120" rx="60" fill="#fff"/>
+  <path d="M241 231.9Q256 222 271 231.9L419 330.1Q434 340 419 349.9L271 448.1Q256 458 241 448.1L93 349.9Q78 340 93 330.1Z" fill="#FFC93C"/>
+</svg>

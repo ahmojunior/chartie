@@ -39,7 +39,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png"
+      "icon": "app/icon.ico"
     },
     "electronLanguages": [
       "tr",
