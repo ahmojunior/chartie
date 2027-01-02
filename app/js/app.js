@@ -17,25 +17,40 @@
   };
   const button = (text, onclick, cls) => el("button", { type: "button", text, onclick, class: cls });
 
-  const native = root.chartieNative; // yalnızca masaüstü uygulamasında bulunur
+  const native = root.chartieNative; // yalnızca masaüstü uygulamasında bulunur; yoksa tarayıcıdayız
+
+  if (document.documentElement.classList.contains("phone")) { // düzenleyici hiç başlamaz
+    $("phone").querySelector(".buddy").prepend(C.mikey("sad"));
+    $("address").textContent = (location.host + location.pathname).replace(/\/(index\.html)?$/, "");
+    return;
+  }
 
   /* ---------- saklama ---------- */
 
-  const store = {
+  const storage = area => ({ // area: "localStorage" ya da "sessionStorage"; tarayıcı ikisini de yasaklamış olabilir
     get(key, fallback) {
-      try { const v = localStorage.getItem("chartie." + key); return v === null ? fallback : JSON.parse(v); }
+      try { const v = root[area].getItem("chartie." + key); return v === null ? fallback : JSON.parse(v); }
       catch (e) { return fallback; }
     },
-    set(key, value) { try { localStorage.setItem("chartie." + key, JSON.stringify(value)); } catch (e) { /* yer yoksa otomatik kayıt atlanır */ } },
-    clear() { try { Object.keys(localStorage).filter(k => k.startsWith("chartie.")).forEach(k => localStorage.removeItem(k)); } catch (e) { /* yok say */ } }
-  };
+    set(key, value) {
+      try { root[area].setItem("chartie." + key, JSON.stringify(value)); return true; }
+      catch (e) { return false; } // yer yoksa otomatik kayıt atlanır
+    },
+    clear() { try { Object.keys(root[area]).filter(k => k.startsWith("chartie.")).forEach(k => root[area].removeItem(k)); } catch (e) { /* yok say */ } }
+  });
+  const store = storage("localStorage");
+  /* Tarayıcıda uygulama birkaç sekmede açılabilir. Her sekme kendi çizimini ve yerini de hatırlar ki
+     yenilenince öbür sekmenin çizimi gelmesin; yeni açılan sekme en son çizimle başlar. */
+  const tab = storage("sessionStorage");
+  const recall = (key, fallback) => tab.get(key, store.get(key, fallback));
+  const keep = (key, value) => { const here = tab.set(key, value); return store.set(key, value) || here; };
   const parseDoc = text => { try { return text ? M.deserialize(text) : null; } catch (e) { return null; } };
 
   const settings = Object.assign({ drawing: "auto", theme: "system", speed: "350" }, store.get("settings", {}));
   const done = new Set(store.get("done", []));
   const read = new Set(store.get("read", []));
   let exercise = null;       // üzerinde çalışılan alıştırma
-  let dirty = !!store.get("dirty", false); // kendi çizimi dosyaya kaydedilmemiş mi
+  let dirty = !!recall("dirty", false); // kendi çizimi dosyaya kaydedilmemiş mi
 
   /* ---------- pencere içi soru ---------- */
 
@@ -49,7 +64,7 @@
   const isEmpty = d => d.mode === "auto" ? !d.body.length : d.nodes.length <= 2;
   /* alıştırmadayken de öğrencinin kendi çizimi korunur */
   const confirmLoss = then => {
-    const work = exercise ? parseDoc(store.get("work")) : editor.doc;
+    const work = exercise ? parseDoc(recall("work")) : editor.doc;
     if (!dirty || !work || isEmpty(work)) return then();
     dialog("Çizimin kaydedilmedi", "Devam edersen kaydetmediğin çizim kaybolur.", [["Vazgeç"],
       ["Kaydet", () => { if (exercise) closeExercise(); save().then(ok => ok && then()); }],
@@ -67,8 +82,9 @@
 
   editor.onInterrupt = () => stop();
 
-  const persist = () => store.set(exercise ? "ex." + exercise.id : "work", editor.snapshot());
-  function setDirty(v) { dirty = v; store.set("dirty", v); }
+  let kept = true; // otomatik kayıt çalışıyor mu
+  const persist = () => { kept = exercise ? store.set("ex." + exercise.id, editor.snapshot()) : keep("work", editor.snapshot()); };
+  function setDirty(v) { dirty = v; keep("dirty", v); }
   function sync() {
     if (document.activeElement !== $("title")) $("title").value = editor.doc.title;
     $("undo").disabled = !editor.history.length;
@@ -107,7 +123,7 @@
   }
 
   const newDoc = () => settings.drawing === "free" ? M.freeDoc() : M.autoDoc();
-  const closeExercise = () => openDoc(parseDoc(store.get("work")) || newDoc(), { changed: dirty });
+  const closeExercise = () => openDoc(parseDoc(recall("work")) || newDoc(), { changed: dirty });
 
   function renderPalette() {
     const host = $("palette"), free = editor.doc.mode === "free";
@@ -364,6 +380,7 @@
   function show(name) {
     if (name !== "draw") { stop(); editor.closePopups(); }
     view = name;
+    tab.set("place", { view, exercise: exercise && exercise.id });
     for (const b of document.querySelectorAll("nav button")) b.setAttribute("aria-selected", String(b.dataset.view === name));
     for (const s of document.querySelectorAll(".view")) s.hidden = s.id !== "view-" + name;
     if (name === "learn") renderLessons();
@@ -472,14 +489,14 @@
       } else {
         const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
         el("a", { href: url, download: name }).click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 10000); // bazı tarayıcılar indirmeye hemen başlamaz
       }
     } catch (e) {
       dialog("Kaydedilemedi", "Dosya yazılamadı. Başka bir klasör dene.", [["Tamam", null, "primary"]]);
       return false;
     }
     if (!exercise) setDirty(false);
-    say("happy", "Kaydettim!");
+    say("happy", native ? "Kaydettim!" : "İndirdim! Dosyan “İndirilenler” klasöründe.");
     return true;
   }
 
@@ -500,16 +517,20 @@
       } catch (e) { dialog("Dosya açılamadı", "Dosya okunamadı ya da çok büyük.", [["Tamam", null, "primary"]]); }
     });
   }
-  $("file").addEventListener("change", async () => {
+  async function openFile(f) {
+    if (f.size >= 1e6) return dialog("Dosya açılamadı", "Dosya çok büyük.", [["Tamam", null, "primary"]]);
+    openText(await f.text());
+  }
+  $("file").addEventListener("change", () => {
     const f = $("file").files[0];
     $("file").value = "";
-    if (f && f.size < 1e6) openText(await f.text());
+    if (f) openFile(f);
   });
   addEventListener("dragover", e => e.preventDefault());
   addEventListener("drop", e => {
     e.preventDefault();
     const f = e.dataTransfer.files[0];
-    if (f && f.size < 1e6) confirmLoss(async () => openText(await f.text()));
+    if (f) confirmLoss(() => openFile(f));
   });
 
   const startNew = () => confirmLoss(() => {
@@ -539,6 +560,9 @@
     }
   }
 
+  const REPO = "https://github.com/ahmojunior/chartie";
+  const link = (text, href) => el("a", { text, href, target: "_blank", rel: "noopener" });
+
   function openSettings() {
     const radios = (name, value, options, onpick) => el("fieldset", null, [el("legend", { text: name }), ...options.map(([v, label, note]) =>
       el("label", { class: "option" }, [el("input", { type: "radio", name, value: v, checked: v === value, onchange: () => onpick(v) }),
@@ -547,10 +571,13 @@
       radios("Çizim şekli", settings.drawing, [
         ["auto", "Otomatik yerleşim", "Okun üzerindeki + ile şekil eklenir, düzen kendiliğinden oluşur."],
         ["free", "Serbest çizim", "Şekilleri sürükleyip okları kendin bağlarsın."]], setDrawing),
-      radios("Görünüm", settings.theme, [["system", "Windows ile aynı"], ["light", "Açık"], ["dark", "Koyu"]], v => { settings.theme = v; store.set("settings", settings); applyTheme(); }),
-      el("p", { class: "about", text: "chartie — açık kaynak (AGPL-3.0). Mikey, capi projesinden." })
-    ], [["İlerlememi sil", () => dialog("Emin misin?", "Çözülen alıştırmalar, okunan konular ve otomatik kaydedilen çizimler bu bilgisayardan silinir.", [["Vazgeç"], ["Sil", () => {
+      radios("Görünüm", settings.theme, [["system", native ? "Windows ile aynı" : "Bilgisayarla aynı"], ["light", "Açık"], ["dark", "Koyu"]], v => { settings.theme = v; store.set("settings", settings); applyTheme(); }),
+      ...(native ? [] : [el("p", { class: "about" }, ["Çizimlerin yalnızca bu tarayıcıda saklanır. Başka bir bilgisayarda devam etmek için “Kaydet” ile dosyasını indir. İnternetsiz kullanmak için ",
+        link("Windows sürümü", REPO + "/releases/latest/download/chartie.exe"), " de var."])]),
+      el("p", { class: "about" }, ["chartie — açık kaynak (AGPL-3.0). Mikey, capi projesinden. ", native ? null : link("Kaynak kodu", REPO)])
+    ], [["İlerlememi sil", () => dialog("Emin misin?", `Çözülen alıştırmalar, okunan konular ve otomatik kaydedilen çizimler bu ${native ? "bilgisayardan" : "tarayıcıdan"} silinir.`, [["Vazgeç"], ["Sil", () => {
       store.clear();
+      tab.clear();
       done.clear();
       read.clear();
       lesson = null;
@@ -604,14 +631,33 @@
       return take(() => editor.editText(editor.selected.node));
   });
 
+  /* ---------- tarayıcı sekmesi ---------- */
+
+  if (!native) {
+    $("new").title = "Yeni diyagram"; // Ctrl+N tarayıcının kendi kısayolu, sayfaya ulaşmaz
+    addEventListener("pagehide", () => editor.closePopups()); // kutuya yazılmakta olan metin kaybolmasın
+    // çizim kendiliğinden saklandığı için yalnızca tarayıcı saklamaya izin vermiyorsa uyar
+    addEventListener("beforeunload", e => { if (!kept && (exercise || dirty) && !isEmpty(editor.doc)) e.preventDefault(); });
+    addEventListener("storage", e => { // öbür sekmede çözülen alıştırma ve okunan konu burada unutulmasın
+      for (const [key, set] of [["done", done], ["read", read]]) {
+        if (e.key !== "chartie." + key) continue;
+        set.clear();
+        for (const id of store.get(key, [])) set.add(id);
+      }
+    });
+  }
+
   /* ---------- açılış ---------- */
 
   applyTheme();
   document.fonts.load('600 15px "Work Sans"', "aşğİ").finally(() => {
-    const wasDirty = dirty;
-    openDoc(parseDoc(store.get("work")) || newDoc(), { changed: wasDirty });
+    const wasDirty = dirty, place = tab.get("place", {}); // sayfa yenilendiyse kaldığı yer
+    openDoc(parseDoc(recall("work")) || newDoc(), { changed: wasDirty });
     showVars();
     say("idle", "Merhaba, ben Mikey! Yeni başlıyorsan üstteki “Öğren” sekmesine bak.");
+    const ex = C.exercises.EXERCISES.find(e => e.id === place.exercise);
+    if (ex) openExercise(ex);
+    if ($("view-" + place.view)) show(place.view);
     document.body.dataset.ready = "1";
   });
 })(this);

@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Drives the web version in the Chrome that is already on the computer",
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

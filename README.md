@@ -1,10 +1,18 @@
 # chartie
 
-A flowchart app for students to learn and practise algorithms in IT classes. The interface is in Turkish and it runs on Windows 10/11 with no installation and no internet connection.
+A flowchart app for students to learn and practise algorithms in IT classes. The interface is in Turkish. It runs in the browser on a computer, or as a Windows 10/11 program with no installation and no internet connection.
+
+## Use it online
+
+**[chartie.ahmo.dev](https://chartie.ahmo.dev)** is the same app in a computer's browser. It does not support phones: they show a note asking for a computer.
+
+- Drawings and progress stay in that browser on that computer. They are not uploaded anywhere.
+- *Kaydet* downloads the drawing as a `.chartie` file, and *Aç* opens it on another computer or in the Windows program.
+- The internet is needed to open the page, not to keep working in it. For computers without internet, download the program.
 
 ## Download
 
-No GitHub account needed. Both run without installation:
+For Windows 10/11. No GitHub account needed. Both run without installation or internet:
 
 | File | Use it when |
 | --- | --- |
@@ -51,12 +59,15 @@ Needs Node.js 22.
 
 ```bash
 npm install
-npm start      # run the app
-npm test       # core tests
-npm run dist   # build dist/chartie.exe and dist/chartie.zip
+npm start         # run the app
+npm test          # core tests
+npm run test:web  # the web version in a real browser (Chrome, or Edge with BROWSER=msedge)
+npm run dist      # build dist/chartie.exe and dist/chartie.zip
 ```
 
 GitHub Actions builds both on every push and opens them on Windows to check that they start. Builds of `main` are also published as releases.
+
+The web version is `app/` itself, with no build step. Every push is checked in Chrome, and `main` is published to GitHub Pages (`.github/workflows/web.yml`). `window.chartieNative` exists only in the desktop app; without it, `app.js` saves by downloading and behaves as a browser tab.
 
 The app is plain HTML, CSS and JavaScript (`app/`) inside a small Electron shell (`electron/`), with no framework or bundler. `app/js/lang.js` parses the text in the shapes (no `eval`), `model.js` holds the diagram, `interpreter.js` runs it and `layout.js` places it.
 

@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
+    "test:web": "npm install --prefix test/web --no-package-lock && node --test test/web/check.js",
     "dist": "electron-builder --win --x64 --publish never"
   },
   "build": {

@@ -31,7 +31,8 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
-body { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--body); overflow: hidden; user-select: none; }
+html { overflow: auto; }
+body { min-width: 760px; min-height: 440px; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--body); overflow: hidden; user-select: none; }
 h1, h2, h3 { font-family: var(--display); line-height: 1.15; margin: 0; }
 button, select, input, textarea { font: inherit; color: inherit; }
 button, select { background: var(--panel); border: 2px solid var(--ink); border-radius: 10px; padding: 5px 12px; cursor: pointer; font-weight: 600; }
@@ -219,6 +220,17 @@ dialog .note.problem { color: var(--red); font-weight: 600; }
 .option input { margin-top: 4px; accent-color: var(--red); }
 .option small { display: block; color: var(--ink-soft); }
 .about { font-size: 12px; color: var(--ink-soft); }
+.about a { color: inherit; }
+
+/* ---------- telefonda uygulamanın yerine görünen not ---------- */
+#phone { display: none; }
+.phone body { display: block; min-width: 0; min-height: 0; overflow: visible; }
+.phone header, .phone main { display: none; }
+.phone #phone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 100%; padding: 24px; text-align: center; }
+#phone .brand { font-size: 34px; }
+#phone h1 { font-size: 26px; }
+#phone p { margin: 0; max-width: 34em; }
+#address { font: 700 17px var(--display); overflow-wrap: anywhere; user-select: text; padding: 8px 14px; background: var(--panel); border: 2px solid var(--ink); border-radius: 12px; box-shadow: var(--shadow); }
 
 @media (max-width: 1040px) {
   #view-draw { grid-template-columns: 116px minmax(0, 1fr) 272px; }
