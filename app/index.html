@@ -5,9 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
 <title>chartie</title>
+<meta name="description" content="Akış diyagramı çiz, adım adım çalıştır, alıştırmalarla öğren. Bilişim dersleri için, bilgisayarın tarayıcısında, indirmeden.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="chartie: akış diyagramı çiz ve çalıştır">
+<meta property="og:description" content="Akış diyagramı çiz, adım adım çalıştır, alıştırmalarla öğren. Bilişim dersleri için, bilgisayarın tarayıcısında, indirmeden.">
+<meta property="og:url" content="https://chartie.ahmo.dev/">
+<meta property="og:image" content="https://chartie.ahmo.dev/icon.png">
+<link rel="icon" href="icon.png">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/mikey.css">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/phone.js"></script>
 </head>
 <body>
 <header>
@@ -70,7 +78,7 @@
       <div id="screen" class="screen" role="log"></div>
       <form id="ask" class="ask" hidden>
         <label for="answer" id="asklabel"></label>
-        <div><input id="answer" autocomplete="off" maxlength="1000"><button type="submit" class="primary">Gir</button></div>
+        <div><input id="answer" autocomplete="off" spellcheck="false" maxlength="1000"><button type="submit" class="primary">Gir</button></div>
       </form>
       <h2>Değişkenler</h2>
       <table class="vars"><tbody id="vars"></tbody></table>
@@ -81,6 +89,14 @@
   <section id="view-examples" class="view page" hidden></section>
   <section id="view-exercises" class="view page" hidden></section>
 </main>
+
+<section id="phone">
+  <div class="brand">chart<i>ie</i></div>
+  <div class="buddy"><div class="bubble">Buraya sığamadım!</div></div>
+  <h1>chartie için bilgisayar gerekiyor</h1>
+  <p>Şekilleri sürükleyip diyagramını çalıştırmak telefon ekranında olmuyor. Bilgisayarın tarayıcısında şu adresi aç:</p>
+  <p id="address"></p>
+</section>
 
 <dialog id="dialog"></dialog>
 <input type="file" id="file" accept=".chartie,application/json" hidden>
