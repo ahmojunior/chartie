@@ -29,11 +29,15 @@ The files are not code-signed, so Windows may ask for confirmation the first tim
 
 | Shape | Examples |
 | --- | --- |
-| Veri Girişi (input) | `puan` · `"Puanını giriniz", puan` · `a, b` |
+| Veri Girişi (input) | `puan` · `"Puanını giriniz", puan` · `a, b` · a plain sentence such as `Puanını giriniz.` (see below) |
 | İşlem (process) | `toplam = a + b` · `i++` · `alan = k * k` · `d = dizi(5)` · plain Turkish such as `Hamuru yoğur.` (shown, not computed) |
 | Yazdırma (output) | `"Toplam: ", toplam` |
 | Karar (decision) | `puan < 70` · `a = b veya a = 0` · `sayi mod 2 = 0` |
 | Döngü (loop) | `i < 11 i++` · `i >= 2 i -= 2` · `tahmin != gizli` |
+
+An input shape may hold only the sentence, as in the textbook. The first time the diagram is run or checked, chartie asks which variable the value goes into and completes the shape: `Puanını giriniz.` becomes `"Puanını giriniz.", puan`.
+
+Decimals can be written with a comma or a dot: `fiyat * 0,2`, `x > 2.5`. Where commas separate values, in arrays and in `rastgele(a, b)`, they always separate: `[2,5]` has two elements, so write `[2.5, 3]` there. Elsewhere `2,5` is one number, while `2, 5` with a space and `1,2,3` are separate values.
 
 A loop checks its condition, runs the body, then applies the step (`i++`) and checks again. So `i = 1` followed by `i < 11 i++` prints 1 to 10.
 

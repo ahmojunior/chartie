@@ -37,7 +37,6 @@ test("kutu metinleri", () => {
   assert.strictEqual(L.parseProcess("Hamur 70'ten sıcak olmasın").kind, "verbal");
   assert.strictEqual(L.parseProcess("a = 1, b = 2; i++\nc += a").list.length, 4);
   assert.throws(() => L.parseProcess("toplam = a +"));
-  assert.throws(() => L.parseInput("Sınav puanını giriniz."), /değişken adı/);
   assert.strictEqual(L.parseInput('"Ad?", ad, yas').items.length, 2);
   assert.strictEqual(L.parseOutput("Sınavı geçtin. Tebrikler.").plain, true);
   assert.throws(() => L.parseOutput('"yarım'));
@@ -45,6 +44,65 @@ test("kutu metinleri", () => {
   assert.ok(L.parseLoop("i <= n; i = i + 2").step);
   assert.strictEqual(L.parseLoop("tahmin != gizli").step, null);
   assert.throws(() => L.parseLoop("i = 1"), /döngüden önceki/);
+});
+
+test("virgüllü ondalık sayılar her kutuda çalışır", () => {
+  const print = text => run([["process", "x = 2,5"], ["output", text]]).outputs[0];
+  assert.strictEqual(print("2,5 * 2"), "5");
+  assert.strictEqual(print("(2,5 + 1) * x"), "8.75");
+  assert.strictEqual(print('"Fiyat: ",2,5'), "Fiyat: 2.5");
+  assert.strictEqual(print("yuvarla(2,4) + karekök(6,25)"), "4.5");
+  const vars = new Map([["x", 3]]);
+  assert.strictEqual(L.evaluate(L.parseCondition("x > 2,5").cond, vars), true);
+  assert.strictEqual(L.evaluate(L.parseCondition("x < 2,5 veya x = 3,0 ?").cond, vars), true);
+  assert.deepStrictEqual(L.parseProcess("a = 1,5,b = 2,5; c=0,1").list.map(s => s.value.v), [1.5, 2.5, 0.1]);
+  for (const text of ["x < 4,5 x += 0,5", "x<4,5,x+=0,5"])
+    assert.deepStrictEqual(run([["process", "x = 3,5"], ["loop", text, [["output", "x"]]]]).outputs, ["3.5", "4"]);
+});
+
+test("ayırıcı virgüller boşluksuz da ayırır", () => {
+  const print = text => run([["process", "a=1,b=2"], ["output", text]], [], { random: () => 0.5 }).outputs[0];
+  assert.strictEqual(print("a,b"), "1 2");
+  assert.strictEqual(print("[1,2]"), "[1, 2]");
+  assert.strictEqual(print("[65,90,45][1]"), "90");
+  assert.strictEqual(print("uzunluk([1,2])"), "2");
+  assert.strictEqual(print("rastgele(1,100)"), "51");
+  assert.strictEqual(print("yuvarla(rastgele(1,100))"), "51");
+  assert.strictEqual(print("[yuvarla(2,4),(0,5),3]"), "[2, 0.5, 3]");
+  assert.strictEqual(print("1,2,3"), "1 2 3");
+  assert.strictEqual(print("2, 5"), "2 5");
+  assert.strictEqual(print("1.5,2"), "1.5 2");
+  assert.strictEqual(print('"Toplam: ",a'), "Toplam: 1");
+  assert.ok(L.parseLoop("i<11,i++").step);
+});
+
+test("veri girişine düz cümle yazılabilir", () => {
+  for (const text of ["Sınav puanını giriniz.", "Yaşın kaç?", "Puan:", "Kilonuz (kg):", "Boyunuz (cm)", "Ali'nin yaşını gir", "1'den 10'a kadar bir sayı giriniz", "a ve b sayılarını\ngiriniz.", '"Puanını giriniz"'])
+    assert.strictEqual(L.parseInput(text).items.length, 0, text);
+  for (const text of ["a b", "a + b", "a = 5", "i < n i++", "3", "a,,b", '"Yaşın kaç? yas', '"Yaşın kaç?" yas', ""])
+    assert.throws(() => L.parseInput(text), /değişken adı/, text);
+  assert.strictEqual(L.nameInput("Sınav puanını giriniz.", " puan "), '"Sınav puanını giriniz.", puan');
+  assert.strictEqual(L.nameInput('"Puanını giriniz"', "puan"), '"Puanını giriniz", puan');
+  for (const [text, names, count] of [["a ve b sayılarını\ngiriniz.", "a, b", 2], ["Notu giriniz.", "notlar[i]", 1], ["“Adını \"tam\" yaz”", "ad", 1], ["Sayı ".repeat(100).trim(), "x", 1]]) {
+    const named = L.nameInput(text, names);
+    assert.strictEqual(L.parseInput(named).items.length, count, text);
+    assert.ok(named.length <= 500);
+  }
+  for (const names of ["", "sınav puanı", "5", "a + b", '"Ad", ad', "a b"]) assert.throws(() => L.nameInput("Puanını giriniz.", names), /tek sözcük/, names);
+});
+
+test("değişkeni belli olmayan girişler ve adayları bulunur", () => {
+  const book = [["input", "Sınav puanını giriniz."], ["if", "puan < 70", [["output", '"Tekrar gir"']], [["output", '"Geçtin"']]]];
+  const unnamed = g => { const r = I.unnamedInputs(g); return [r.nodes.map(n => n.text), r.names]; };
+  const d = doc(book);
+  for (const g of [M.graphOf(d), M.graphOf(M.deserialize(M.serialize(d))), M.graphOf(M.deserialize(M.serialize(freeOf(d))))])
+    assert.deepStrictEqual(unnamed(g), [["Sınav puanını giriniz."], ["puan"]]);
+  assert.match(run(book, [80]).error, /hangi değişkene/);
+  d.body[0].text = L.nameInput(d.body[0].text, "puan");
+  assert.deepStrictEqual(I.runAll(M.graphOf(d), ["69,5"]).outputs, ["Tekrar gir"]);
+  assert.deepStrictEqual(unnamed(M.graphOf(d)), [[], []]);
+  assert.deepStrictEqual(unnamed(M.graphOf(doc([["input", "Birinci sayıyı giriniz."], ["input", "İkinci sayıyı giriniz."], ["process", "t = 0\ni = 1"],
+    ["loop", "i <= 3 i++", [["process", "t = t + a * b"]]], ["output", '"Sonuç: ", t']]))), [["Birinci sayıyı giriniz.", "İkinci sayıyı giriniz."], ["a", "b"]]);
 });
 
 test("kitaptaki döngü 1'den 10'a yazdırır", () => {
@@ -149,4 +207,8 @@ test("alıştırma denetimi ezbere yazmayı ve yanlış sınırı yakalar", () =
   assert.strictEqual(verify(by("topla"), doc([["input", "a,b"], ["output", "8"]])).ok, false);
   assert.match(verify(by("gecti"), doc([["input", "o"], ["if", "o>50", [["output", '"Geçti"']], [["output", '"Kaldı"']]]])).message, /Girdi 50/);
   assert.match(verify(by("say"), doc([["output", '"1 2 3 4 5 6 7 8 9 10"']])).message, /Döngü/);
+  const sentence = [["input", "Not ortalamanı giriniz."], ["if", "o>=50", [["output", '"Geçti"']], [["output", '"Kaldı"']]]];
+  assert.match(verify(by("gecti"), doc(sentence)).message, /hangi değişkene/);
+  sentence[0][1] = L.nameInput(sentence[0][1], "o");
+  assert.ok(verify(by("gecti"), doc(sentence)).ok);
 });

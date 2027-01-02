@@ -30,8 +30,11 @@
         continue;
       }
       if (/[0-9]/.test(c)) {
-        const m = /^[0-9]+(\.[0-9]+)?/.exec(src.slice(i))[0];
-        out.push({ t: "num", v: Number(m) });
+        const m = /^[0-9]+(\.[0-9]+)?(,[0-9]+(\.[0-9]+)?)*/.exec(src.slice(i))[0];
+        const parts = m.split(",").flatMap((n, k) => [...(k ? [{ t: "op", v: "," }] : []), { t: "num", v: Number(n) }]);
+        // 2,5 ondalık sayıdır; virgülün değer ayırdığı yerde ayrıştırıcı onu parts ile değiştirir
+        if (/^[0-9]+,[0-9]+$/.test(m)) out.push({ t: "num", v: Number(m.replace(",", ".")), parts });
+        else out.push(...parts);
         i += m.length;
         continue;
       }
@@ -56,12 +59,20 @@
   /* ---------- ayrıştırıcı ---------- */
 
   class Parser {
-    constructor(tokens) { this.k = tokens; this.i = 0; }
+    constructor(tokens) { this.k = tokens; this.i = 0; this.commaSplits = false; }
     peek() { return this.k[this.i]; }
     done() { return this.i >= this.k.length; }
     is(v) { const t = this.peek(); return !!t && t.t === "op" && t.v === v; }
     eat(v) { if (this.is(v)) { this.i++; return true; } return false; }
     need(v) { if (!this.eat(v)) throw new LangError(`Burada "${v}" bekliyordum.`); }
+    /* [1,2] ve rastgele(1,100) içinde virgül değerleri ayırır; başka her yerde 2,5 tek sayıdır */
+    within(commaSplits, parse) {
+      const outer = this.commaSplits;
+      this.commaSplits = commaSplits;
+      const result = parse();
+      this.commaSplits = outer;
+      return result;
+    }
 
     expr() { return this.or(); }
     or() {
@@ -120,7 +131,7 @@
     postfix() {
       let a = this.primary();
       while (this.eat("[")) {
-        const index = this.expr();
+        const index = this.within(false, () => this.expr());
         this.need("]");
         a = { op: "index", a, b: index };
       }
@@ -129,14 +140,16 @@
     primary() {
       const t = this.peek();
       if (!t) throw new LangError("İfade yarım kalmış.");
+      if (t.parts && this.commaSplits) { this.k.splice(this.i, 1, ...t.parts); return this.primary(); }
       this.i++;
       if (t.t === "num" || t.t === "str" || t.t === "bool") return { op: "lit", v: t.v };
       if (t.t === "id") {
-        if (this.eat("(")) return { op: "call", name: t.v, args: this.list(")") };
+        // tek değer alan fonksiyonda virgül ayırıcı olamaz: yuvarla(2,5)
+        if (this.eat("(")) return { op: "call", name: t.v, args: this.within(arity(t.v) !== 1, () => this.list(")")) };
         return { op: "var", name: t.v };
       }
-      if (t.v === "(") { const e = this.expr(); this.need(")"); return e; }
-      if (t.v === "[") return { op: "array", items: this.list("]") };
+      if (t.v === "(") { const e = this.within(false, () => this.expr()); this.need(")"); return e; }
+      if (t.v === "[") return { op: "array", items: this.within(true, () => this.list("]")) };
       throw new LangError(`"${t.v}" burada beklenmiyordu.`);
     }
     list(close) {
@@ -184,7 +197,12 @@
     return { kind: "assign", list };
   }
 
-  /* Veri girişi kutusu: a   |  a, b   |  "Sayı giriniz", a */
+  /* Kitaptaki gibi düz cümle: Sınav puanını giriniz.  Atama ve karşılaştırmalar ya da  a b  cümle sayılmaz. */
+  const isSentence = s => /^[\p{L}\p{N}]/u.test(s) && !/["“”=<>≤≥≠←]|\+\+|--/.test(s) &&
+    (/[\p{L})][.?!:…]+$/u.test(s) || (/\p{L}{3}/u.test(s) && /\p{L}[\p{L}\p{N}'’]*\s+(\(?\p{L}|\p{N})/u.test(s)));
+
+  /* Veri girişi kutusu: a   |  a, b   |  "Sayı giriniz", a
+     Yalnızca soru yazılmışsa items boştur: değişken belli değildir, uygulama sorup nameInput ile ekler. */
   function parseInput(text) {
     const items = [];
     let prompt = "";
@@ -204,10 +222,21 @@
         if (!p.done() && !p.eat(",")) throw new LangError(help);
       }
     } catch (e) {
+      if (isSentence(text.trim())) return { items: [], prompt: text.trim() };
       throw new LangError(help);
     }
-    if (!items.length) throw new LangError(help);
-    return { items };
+    if (!items.length && !prompt.trim()) throw new LangError(help);
+    return { items, prompt };
+  }
+
+  /* Puanını giriniz.  ve  puan  →  "Puanını giriniz.", puan */
+  function nameInput(text, names) {
+    let named = null;
+    try { named = parseInput(names); } catch (e) { /* aşağıda açıklanır */ }
+    if (!named || !named.items.length || named.prompt || named.items.some(x => x.prompt))
+      throw new LangError("Değişken adı tek sözcük olmalı. Örnek: puan");
+    const tail = `", ${names.trim()}`; // bir kutuya en çok 500 karakter sığar
+    return '"' + parseInput(text).prompt.replace(/"/g, "'").slice(0, 499 - tail.length) + tail;
   }
 
   /* Çıktı kutusu: "Toplam: ", toplam   |  tırnaksız düz cümle de olduğu gibi yazılır */
@@ -284,6 +313,8 @@
     }]
   };
 
+  const arity = name => (FUNCTIONS[lower(name)] || [])[0];
+
   function checkIndex(list, i) {
     if (!Array.isArray(list) && typeof list !== "string") throw new LangError("Köşeli parantez yalnızca dizilerde kullanılır.");
     if (!Number.isInteger(i) || i < 0 || i >= list.length)
@@ -356,7 +387,7 @@
     return /^[-+]?\d+([.,]\d+)?$/.test(s) ? Number(s.replace(",", ".")) : s;
   }
 
-  const api = { LangError, tokenize, parseProcess, parseInput, parseOutput, parseCondition, parseLoop, evaluate, assign, readValue, show, lower };
+  const api = { LangError, tokenize, parseProcess, parseInput, nameInput, parseOutput, parseCondition, parseLoop, evaluate, assign, readValue, show, lower };
   if (typeof module !== "undefined") module.exports = api;
   else (root.Chartie = root.Chartie || {}).lang = api;
 })(this);

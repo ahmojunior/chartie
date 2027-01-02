@@ -67,12 +67,13 @@
         {
           say: "Değişken, içinde değer saklayan bir kutudur.", title: "Değişken ve atama",
           text: "İşlem kutusunda = işareti “sağdakini hesapla, soldaki değişkene koy” demektir.",
-          table: [["toplam = a + b", "a ile b'yi topla, toplam'a koy"], ["i = i + 1  ya da  i++", "i'yi bir artır"], ["alan = kenar * kenar", "çarpma işareti *"], ["kalan = sayi mod 2", "bölümden kalan"], ["notlar = [70, 85]", "dizi; ilk eleman notlar[0]"]]
+          table: [["toplam = a + b", "a ile b'yi topla, toplam'a koy"], ["i = i + 1  ya da  i++", "i'yi bir artır"], ["alan = kenar * kenar", "çarpma işareti *"], ["kalan = sayi mod 2", "bölümden kalan"], ["notlar = [70, 85]", "dizi; ilk eleman notlar[0]"],
+            ["kdv = fiyat * 0,2", "ondalık sayı; dizi içinde nokta kullan: [2.5, 3]"]]
         },
         {
           say: "Tırnak içindeki, olduğu gibi yazılır.", title: "Veri girişi ve yazdırma",
           text: "Veri girişine değerin saklanacağı değişkenin adını yaz. İstersen önüne tırnak içinde bir soru ekle. Yazdırmada metinler tırnak içinde, değişkenler tırnaksız olur; virgülle yan yana getirilir.",
-          table: [["puan", "puan değişkenine değer al"], ["\"Yaşın kaç?\", yas", "soruyu göster, yas'a al"], ["\"Toplam: \", toplam", "Toplam: 8 yazar"], ["\"toplam\"", "toplam kelimesini yazar"]]
+          table: [["puan", "puan değişkenine değer al"], ["\"Yaşın kaç?\", yas", "soruyu göster, yas'a al"], ["Yaşını giriniz.", "düz cümle de olur; değişkeni çalıştırınca sorulur"], ["\"Toplam: \", toplam", "Toplam: 8 yazar"], ["\"toplam\"", "toplam kelimesini yazar"]]
         },
         {
           say: "Koşul ya doğrudur ya yanlış.", title: "Koşullar",
