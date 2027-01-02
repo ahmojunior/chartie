@@ -83,6 +83,44 @@ test("her sekme yenilenince kendi çizimine döner", async () => {
   assert.strictEqual(await shapes(page), 3);
 });
 
+test("izleme tablosu adımları gösterir, seçilen adımın şekli parlar", async () => {
+  const { page, problems } = await open({ viewport: { width: 900, height: 620 } });
+  await ready(page);
+  await add(page, "process", "i = 1");
+  await add(page, "loop", "i < 4");
+  await page.selectOption("#speed", "0");
+  await page.click("#trace-open");
+  await page.click("#run");
+  await page.waitForSelector("#screen .problem"); // sonsuz döngü: binlerce adım, ekranda yalnızca görünenler
+  assert.strictEqual(await page.textContent("#trace .count"), "5000 adım");
+  assert.ok(await page.locator("#trace tbody tr").count() < 60);
+  assert.ok(await page.isVisible("#trace .failed .out"));
+
+  const heights = await page.$$eval("#trace tr[id], #trace thead tr", rows => [...new Set(rows.map(r => r.getBoundingClientRect().height))]);
+  assert.deepStrictEqual(heights.sort(), [28, 30]); // tracetable.js satırların yerini buna göre hesaplar
+
+  await page.click("#trace .failed .num");
+  await page.keyboard.press("Home");
+  await page.waitForSelector("#trace-0[aria-selected=true]");
+  assert.strictEqual(await page.textContent("#trace-0 .set"), "1");
+  assert.strictEqual(await page.textContent("#board .active text"), "i = 1");
+  await page.keyboard.press("ArrowDown");
+  assert.match(await page.textContent("#board .active text"), /i < 4/);
+  assert.match(await page.textContent("#vars-step"), /2\. adım/);
+
+  // diyagram düzeltilirken tablo kalır, yeni çalıştırmada yenilenir
+  await page.dblclick("#board .active");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("i < 4 i++");
+  await page.keyboard.press("Enter");
+  assert.strictEqual(await page.textContent("#trace .count"), "5000 adım");
+  assert.strictEqual(await page.locator("#trace [aria-selected=true], #board .active").count(), 0);
+  await page.click("#run");
+  await page.waitForSelector("#screen .end");
+  assert.strictEqual(await page.textContent("#trace .count"), "5 adım");
+  assert.deepStrictEqual(problems, []);
+});
+
 test("dar pencere kapatılmaz, telefonda bilgisayar istenir", async () => {
   const narrow = await open({ viewport: { width: 640, height: 400 } });
   await ready(narrow.page);

@@ -139,6 +139,11 @@
           text: "Koşulu etkileyen değişken döngü içinde hiç değişmezse program bitmez. chartie çok uzun süren programı durdurup seni uyarır."
         },
         {
+          say: "İz peşindeyiz!", title: "İzleme tablosu",
+          text: "Döngü yanlış sonuç veriyorsa değişkenleri adım adım izle. Değişkenler'in yanındaki “İzleme tablosu” düğmesine bas, sonra programı çalıştır: her adım bir satır olur, o adımda değer alan değişken renkli görünür. Değerin ilk bozulduğu satırı bul ve üzerine tıkla; diyagramda o şekil parlar.",
+          diagram: [["process", "toplam = 0\ni = 1"], ["loop", "i <= 3 i++", [["process", "toplam = toplam + i"]]]]
+        },
+        {
           say: "Son soru, hadi!", title: "Kendini dene", text: "",
           quiz: [
             { q: "i = 1 iken  i < 4 i++  döngüsünde i yazdırılırsa ekranda ne görürsün?", choices: ["1 2 3", "1 2 3 4", "2 3 4"], answer: 0, why: "i 4 olunca koşul yanlıştır; artırma yazdırmadan sonra yapılır." },

@@ -7,9 +7,8 @@
 
   const PARSERS = { process: L.parseProcess, input: L.parseInput, output: L.parseOutput, "if": L.parseCondition, loop: L.parseLoop };
 
-  /* nodes: değişkeni yazılmamış veri girişleri (Puanını giriniz.), akış sırasıyla
-     names: diyagramda kullanılan ama hiçbir kutuda değer almayan değişkenler */
-  function unnamedInputs(graph) {
+  /* kutuları akış sırasıyla okur. nodes: değişkeni yazılmamış veri girişleri, used / given: kullanılan / değer alan değişkenler */
+  function scan(graph) {
     const nodes = [], used = new Set(), given = new Set(), seen = new Set();
     const read = e => {
       if (e.op === "var") used.add(e.name);
@@ -32,8 +31,16 @@
       (p.parts || [p.cond]).forEach(x => x && read(x));
       (p.list || [p.step]).forEach(x => { if (x) { read(x.value); write(x.target); } });
     }
+    return { nodes, used, given };
+  }
+
+  /* nodes: değişkeni yazılmamış veri girişleri (Puanını giriniz.)
+     names: diyagramda kullanılan ama hiçbir kutuda değer almayan değişkenler */
+  function unnamedInputs(graph) {
+    const { nodes, used, given } = scan(graph);
     return { nodes, names: [...used].filter(x => !given.has(x)) };
   }
+  const variables = graph => [...scan(graph).given];
 
   class Runner {
     constructor(graph, opts = {}) {
@@ -43,6 +50,7 @@
       this.byId = new Map(graph.nodes.map(n => [n.id, n]));
       this.out = new Map(graph.edges.map(e => [e.from + "/" + e.port, e.to]));
       this.vars = new Map();
+      this.written = [];      // son adımda değer alan değişkenler
       this.outputs = [];
       this.steps = 0;
       this.state = "ready";   // ready | input | done | error
@@ -75,11 +83,19 @@
       return this.bodies.get(id);
     }
 
-    /* sonuç: { type, nodeId, note, ... }  type: step | output | input | done | error */
+    assign(target, value) {
+      const name = L.assign(target, value, this.vars, this.random);
+      this.written.push((target.op === "var" ? target : target.a).name);
+      return name;
+    }
+
+    /* sonuç: { type, nodeId, note, ... }  type: step | output | input | done | error
+       karar ve döngüde port: seçilen yol, döngüde did: o geçişte yapılan iş */
     next() {
       if (this.state === "error") return { type: "error", ...this.error };
       if (this.state === "done") return { type: "done" };
       if (this.state === "input") return this.pending.event;
+      this.written = [];
       if (++this.steps > this.maxSteps)
         return this.fail(this.current, `${this.maxSteps} adımı geçtik ve program bitmedi. Sonsuz döngü olabilir: döngü koşulunun bir gün yanlış olacağından emin ol.`);
       const node = this.byId.get(this.current);
@@ -121,8 +137,7 @@
           if (p.kind === "verbal") result.note = p.text;
           else result.note = p.list.map(s => {
             const value = ev(s.value);
-            const name = L.assign(s.target, value, this.vars, this.random);
-            return `${name} = ${L.show(value)}`;
+            return `${this.assign(s.target, value)} = ${L.show(value)}`;
           }).join(", ");
           break;
         }
@@ -156,9 +171,11 @@
           const p = this.parse(node);
           const returning = this.prev !== null && this.bodyOf(node.id).has(this.prev);
           let note = "";
+          result.did = p.condText;
           if (returning && p.step) {
             const value = ev(p.step.value);
-            note = `${L.assign(p.step.target, value, this.vars, this.random)} = ${L.show(value)}; `;
+            note = `${this.assign(p.step.target, value)} = ${L.show(value)}; `;
+            result.did = `${p.stepText}; ${p.condText}`;
           }
           const value = ev(p.cond);
           if (typeof value !== "boolean") throw new L.LangError("Döngü kutusuna bir koşul yaz. Örnek: i < 11 i++");
@@ -183,9 +200,10 @@
     provide(text) {
       if (this.state !== "input") return null;
       const { node, index, event } = this.pending;
+      this.written = [];
       if (String(text).length > 1000) return this.fail(node.id, "Girilen değer çok uzun.");
       try {
-        L.assign(this.parse(node).items[index].target, L.readValue(text), this.vars, this.random);
+        this.assign(this.parse(node).items[index].target, L.readValue(text));
         this.state = "ready";
         if (index + 1 < this.parse(node).items.length) return this.ask(node, index + 1);
       } catch (e) {
@@ -214,7 +232,7 @@
     }
   }
 
-  const api = { Runner, runAll, unnamedInputs };
+  const api = { Runner, runAll, unnamedInputs, variables };
   if (typeof module !== "undefined") module.exports = api;
   else (root.Chartie = root.Chartie || {}).interpreter = api;
 })(this);
