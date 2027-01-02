@@ -13,33 +13,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run dist
-      - name: Pictures of the icon on Windows
+      - run: Expand-Archive dist/chartie.zip dist/unzipped; node look.js
+      - name: The icon that the open window and the .exe files give to Windows
         shell: pwsh
         run: |
-          Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-          New-Item -ItemType Directory shots | Out-Null
-          function Shot($name) {
-            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-            $g = [System.Drawing.Graphics]::FromImage($i)
-            $g.CopyFromScreen(0, 0, 0, 0, $i.Size)
-            $i.Save("$PWD/shots/$name.png")
-            echo "$name $($b.Width)x$($b.Height)"
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
+          function Look($name, $icon) {
+            $b = $icon.ToBitmap(); $w = $b.Width; $h = $b.Height
+            $at = { param($x, $y) '#{0:X6}' -f ($b.GetPixel([int]($w * $x), [int]($h * $y)).ToArgb() -band 0xFFFFFF) }
+            echo "::notice::$name ${w}x${h}: start shape $(& $at .5 .25), decision $(& $at .5 .66), background $(& $at .12 .5)"
           }
-          Get-Process explorer -ErrorAction SilentlyContinue | Select-Object Id, SessionId
-          Expand-Archive dist/chartie.zip dist/unzipped
-          Copy-Item dist/chartie.exe "$([Environment]::GetFolderPath('Desktop'))/chartie.exe"
-          Start-Sleep 3
-          $shell = New-Object -ComObject Shell.Application
-          $shell.MinimizeAll(); Start-Sleep 4; Shot desktop
+          foreach ($f in 'dist/unzipped/chartie.exe', 'dist/chartie.exe') { Look $f ([System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $f))) }
           Start-Process dist/unzipped/chartie.exe
-          Start-Sleep 25; Shot window
-          Start-Process python -ArgumentList '-m','http.server','8123','--directory','app' -WindowStyle Hidden
-          Start-Sleep 2
-          Start-Process msedge -ArgumentList '--no-first-run','--start-maximized','http://localhost:8123/'
-          Start-Sleep 15; Shot tab
-      - uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: shots
-          retention-days: 1
+          $until = (Get-Date).AddSeconds(60)
+          do { Start-Sleep -Milliseconds 300; $p = Get-Process chartie -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'chartie' } until ($p -or (Get-Date) -gt $until)
+          foreach ($k in 0, 1) {
+            $i = [W.U]::SendMessage($p.MainWindowHandle, 0x7F, [IntPtr]$k, [IntPtr]::Zero)
+            if ($i -eq [IntPtr]::Zero) { echo "::notice::window icon $k is not set"; continue }
+            Look "window icon $k" ([System.Drawing.Icon]::FromHandle($i))
+          }
